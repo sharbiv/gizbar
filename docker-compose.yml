@@ -1,0 +1,47 @@
+services:
+  egress-proxy:
+    image: python:3.12-slim-bookworm
+    command: ["python", "/opt/proxy/proxy.py"]
+    read_only: true
+    user: "65534:65534"
+    cap_drop: ["ALL"]
+    security_opt: ["no-new-privileges:true"]
+    environment:
+      ALLOWLIST_PATH: /etc/egress-proxy/allowlist.txt
+    volumes:
+      - ./proxy/proxy.py:/opt/proxy/proxy.py:ro
+      - ./proxy/allowlist.txt:/etc/egress-proxy/allowlist.txt:ro
+    networks:
+      - scraper_internal
+      - egress_external
+    restart: unless-stopped
+
+  gizbar:
+    build:
+      context: .
+      args:
+        INSTALL_SHEETS: ${GIZBAR_INSTALL_SHEETS:-false}
+    depends_on:
+      - egress-proxy
+    cap_drop: ["ALL"]
+    security_opt: ["no-new-privileges:true"]
+    env_file:
+      - path: .env
+        required: false
+    environment:
+      HTTPS_PROXY: http://egress-proxy:3128
+      https_proxy: http://egress-proxy:3128
+      NO_PROXY: localhost,127.0.0.1
+    volumes:
+      # SQLite DB & browser cookies live on the host, NEVER inside the image.
+      - ./data:/data
+      - ./browser-profile:/browser-profile
+    networks:
+      # Internal-only network: zero direct internet access.
+      - scraper_internal
+
+networks:
+  scraper_internal:
+    internal: true
+  egress_external:
+    driver: bridge

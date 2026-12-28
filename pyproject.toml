@@ -1,0 +1,39 @@
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[project]
+name = "gizbar"
+version = "0.1.0"
+description = "Secure, automated Israeli personal finance sync pipeline"
+readme = "README.md"
+requires-python = ">=3.12"
+dependencies = []
+
+[project.optional-dependencies]
+sheets = [
+    "gspread>=6.1.4,<7",
+    "google-auth>=2.35.0,<3",
+]
+
+[dependency-groups]
+dev = [
+    "pytest>=8.3.0",
+    "ruff>=0.8.0",
+]
+
+[project.scripts]
+gizbar = "gizbar.cli:main"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/gizbar"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+
+[tool.ruff]
+line-length = 100
+target-version = "py312"
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "UP", "B", "SIM"]

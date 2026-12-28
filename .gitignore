@@ -1,0 +1,28 @@
+# Secrets & local config
+.env
+.env.*
+!.env.example
+secrets/
+*.pem
+*.key
+service-account*.json
+
+# Financial data, backups & browser state (NEVER commit)
+data/
+backups/
+browser-profile/
+*.db
+*.db-wal
+*.db-shm
+*.sqlite*
+
+# Python & Node artifacts
+__pycache__/
+*.py[cod]
+.venv/
+.pytest_cache/
+.ruff_cache/
+dist/
+*.egg-info/
+scraper/node_modules/
+.DS_Store

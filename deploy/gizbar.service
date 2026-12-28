@@ -1,0 +1,10 @@
+[Unit]
+Description=Gizbar daily financial sync
+After=network-online.target docker.service
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+WorkingDirectory=/opt/gizbar
+ExecStart=/usr/bin/docker compose run --rm gizbar sync
+ExecStartPost=/bin/sh -c '/usr/bin/docker compose run --rm gizbar backup /data/backup-$(date +%%F).db'
