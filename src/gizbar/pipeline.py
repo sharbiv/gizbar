@@ -6,7 +6,13 @@ from collections.abc import Callable, Sequence
 from dataclasses import dataclass, replace
 from datetime import date, timedelta
 
-from gizbar.domain import Provider, ScrapeResult
+from gizbar.domain import (
+    BANK_PROVIDERS,
+    CARD_SETTLEMENT_KEYWORDS_BY_PROVIDER,
+    Provider,
+    ScrapeResult,
+    clean_text,
+)
 from gizbar.ports import Categorizer, CredentialProvider, Scraper, TransactionSink
 
 log = logging.getLogger(__name__)
@@ -33,6 +39,8 @@ class SyncPipeline:
         *,
         categorizer: Categorizer | None = None,
         min_date_cutoffs: dict[tuple[str, str], str] | None = None,
+        skip_card_settlements: bool = True,
+        ignore_patterns: Sequence[str] = (),
         lookback_days: int = 45,
         provider_delay_seconds: float = 0.0,
         sleep_fn: Callable[[float], None] = time.sleep,
@@ -42,6 +50,8 @@ class SyncPipeline:
         self._credentials = credentials
         self._categorizer = categorizer
         self._min_date_cutoffs = min_date_cutoffs or {}
+        self._skip_card_settlements = skip_card_settlements
+        self._ignore_patterns = tuple(p.strip().lower() for p in ignore_patterns if p.strip())
         self._lookback_days = lookback_days
         self._provider_delay = provider_delay_seconds
         self._sleep = sleep_fn
@@ -71,6 +81,17 @@ class SyncPipeline:
             summaries.append(self._sync_one(provider, start_date))
         return summaries
 
+    def _active_settlement_keywords(self) -> tuple[str, ...]:
+        if not self._skip_card_settlements:
+            return ()
+        configured = set(self._credentials.configured_providers())
+        return tuple(
+            kw
+            for provider, kws in CARD_SETTLEMENT_KEYWORDS_BY_PROVIDER.items()
+            if provider in configured
+            for kw in kws
+        )
+
     def _sync_one(self, provider: Provider, start_date: date) -> SyncSummary:
         try:
             creds = self._credentials.get(provider)
@@ -81,6 +102,10 @@ class SyncPipeline:
 
         if result.ok and self._min_date_cutoffs:
             result = self._filter_after_cutoffs(result, self._min_date_cutoffs)
+        if result.ok:
+            settlement_kws = self._active_settlement_keywords()
+            if settlement_kws or self._ignore_patterns:
+                result = self._filter_ignored(result, settlement_kws, self._ignore_patterns)
         if result.ok and self._categorizer is not None:
             result = self._apply_categorizer(result, self._categorizer)
 
@@ -118,6 +143,39 @@ class SyncPipeline:
             else:
                 kept = tuple(t for t in acc.transactions if t.date > cutoff)
                 filtered_accounts.append(replace(acc, transactions=kept))
+        return replace(result, accounts=tuple(filtered_accounts))
+
+    @staticmethod
+    def _filter_ignored(
+        result: ScrapeResult,
+        settlement_keywords: tuple[str, ...],
+        ignore_patterns: tuple[str, ...],
+    ) -> ScrapeResult:
+        """Drop double-counted checking-bank card payoffs and user-configured ignore patterns."""
+        skipped = 0
+        filtered_accounts = []
+        for acc in result.accounts:
+            kept = []
+            for t in acc.transactions:
+                desc = clean_text(t.description).lower()
+                memo = clean_text(t.memo).lower()
+                is_card_payoff = (
+                    t.provider in BANK_PROVIDERS
+                    and t.charged_amount < 0
+                    and any(kw in desc for kw in settlement_keywords)
+                )
+                is_ignored = any(pat in desc or pat in memo for pat in ignore_patterns)
+                if is_card_payoff or is_ignored:
+                    skipped += 1
+                    continue
+                kept.append(t)
+            filtered_accounts.append(replace(acc, transactions=tuple(kept)))
+        if skipped:
+            log.info(
+                "Skipped %d ignored/card-settlement txn(s) for %s",
+                skipped,
+                result.provider.value,
+            )
         return replace(result, accounts=tuple(filtered_accounts))
 
     @staticmethod

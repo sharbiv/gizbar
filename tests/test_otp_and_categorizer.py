@@ -131,7 +131,8 @@ def test_terminal_otp_provider_interactive_stdin_end_to_end(
 
 
 def test_hapoalim_categorizer_tags_inflows_as_income_and_card_bills_separately() -> None:
-    cat = SmartCategorizer()
+    # Even if prior history mapped Isracard to Cash, checking-bank card payoffs take precedence.
+    cat = SmartCategorizer(history=[('ישראכרט בע"מ', "Cash", "", 5)])
     txns = parse_raw_transactions(
         Provider.HAPOALIM,
         "12-345-67890",
@@ -148,15 +149,33 @@ def test_hapoalim_categorizer_tags_inflows_as_income_and_card_bills_separately()
                 "date": "2026-12-10",
                 "processedDate": "2026-12-10",
                 "chargedAmount": -4500.0,
-                "description": "ישראכרט בעמ",
+                "description": 'ישראכרט בע"מ',
                 "identifier": 1002,
+            },
+            {
+                "date": "2026-12-10",
+                "processedDate": "2026-12-10",
+                "chargedAmount": -3200.0,
+                "description": "פרימיום אקספרס",
+                "identifier": 1003,
+            },
+            {
+                "date": "2026-12-10",
+                "processedDate": "2026-12-10",
+                "chargedAmount": -2800.0,
+                "description": "מקס איט פיננסי",
+                "identifier": 1004,
             },
         ],
     )
     enriched = [cat.categorize(t) for t in txns]
     assert enriched[0].category == "Income"
     assert enriched[0].memo == "עבור: בדיקה."
-    assert enriched[1].category == "Credit Card Payment"
+    assert [t.category for t in enriched[1:]] == [
+        "Credit Card Payment",
+        "Credit Card Payment",
+        "Credit Card Payment",
+    ]
 
 
 def test_categorizer_ignores_hebrew_punctuation_and_maps_mccs() -> None:
@@ -279,3 +298,58 @@ def test_pipeline_skips_live_rows_at_or_before_imported_watermark(tmp_path: Path
         {"date": "2026-11-06", "description": "OLD", "source": "import"},
         {"date": "2026-11-07", "description": "NEW", "source": "scraper"},
     ]
+
+
+def test_pipeline_skips_configured_card_settlements_and_ignore_patterns(tmp_path: Path) -> None:
+    sink = SQLiteSink(tmp_path / "gizbar.db")
+
+    class _BankScraper:
+        def scrape(
+            self,
+            provider: Provider,
+            creds: dict[str, str],  # noqa: ARG002
+            start_date: date,
+        ) -> ScrapeResult:
+            txns = parse_raw_transactions(
+                provider,
+                "12-345-67890",
+                [
+                    {
+                        "date": "2026-12-10",
+                        "chargedAmount": -8200.0,
+                        "description": "מקס איט פיננסי",
+                    },
+                    {
+                        "date": "2026-12-10",
+                        "chargedAmount": -6300.0,
+                        "description": "פרימיום אקספרס",
+                    },
+                    {"date": "2026-12-10", "chargedAmount": -7100.0, "description": 'ישראכרט בע"מ'},
+                    {"date": "2026-12-10", "chargedAmount": -900.0, "description": "ויזה כאל"},
+                    {"date": "2026-12-11", "chargedAmount": -1500.0, "description": "העברה פנימית"},
+                    {"date": "2026-12-12", "chargedAmount": 5000.0, "description": "משכורת"},
+                ],
+            )
+            snap = AccountSnapshot(provider, "12-345-67890", None, txns)
+            return ScrapeResult(provider, start_date, (snap,))
+
+    class _Creds:
+        def configured_providers(self) -> list[Provider]:
+            # Max, Isracard, Amex are configured — Visa Cal is NOT.
+            return [Provider.HAPOALIM, Provider.MAX, Provider.ISRACARD, Provider.AMEX]
+
+        def get(self, provider: Provider) -> dict[str, str]:  # noqa: ARG002
+            return {}
+
+    pipeline = SyncPipeline(
+        _BankScraper(),
+        [sink],
+        _Creds(),
+        skip_card_settlements=True,
+        ignore_patterns=("העברה פנימית",),
+    )
+    pipeline.run(providers=[Provider.HAPOALIM], today=date(2026, 12, 29))
+
+    rows = sink.query("SELECT description FROM transactions ORDER BY date, description")
+    # Configured card payoffs & custom ignore dropped; unconfigured Visa Cal & salary kept.
+    assert [r["description"] for r in rows] == ["ויזה כאל", "משכורת"]
