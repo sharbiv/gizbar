@@ -4,7 +4,7 @@ import re
 from collections.abc import Iterable
 from dataclasses import replace
 
-from gizbar.domain import Provider, Transaction, clean_text
+from gizbar.domain import BANK_PROVIDERS, Transaction, clean_text
 
 # Strip order suffixes (*AB12CD34), Hebrew/ASCII punctuation, and trailing branch digits.
 _ORDER_CODE_RE = re.compile(r"\*[A-Za-z0-9_-]+.*$")
@@ -80,7 +80,7 @@ class SmartCategorizer:
             return replace(txn, category=cat, memo=memo)
 
         # Bank checking account heuristics (avoid double-counting card bill debits & tag inflows).
-        if txn.provider is Provider.HAPOALIM:
+        if txn.provider in BANK_PROVIDERS:
             if txn.charged_amount < 0 and any(kw in norm_desc for kw in _CARD_SETTLEMENT_KEYWORDS):
                 return replace(txn, category="Credit Card Payment")
             if txn.charged_amount > 0:

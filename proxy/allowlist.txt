@@ -1,18 +1,32 @@
 # Strict outbound HTTPS (port 443) allowlist enforced by proxy/proxy.py.
 # Leading dot matches the apex domain and its subdomains (e.g. .max.co.il).
-# Check egress-proxy logs for DENY lines if a bank adds a new auth/CDN host.
+# Check egress-proxy logs for DENY lines if an institution adds a new auth/CDN host.
 
-# Bank Hapoalim
+# Banks
 .bankhapoalim.co.il
+.leumi.co.il
+.bankleumi.co.il
+.telebank.co.il
+.discountbank.co.il
+.mercantile.co.il
+.mizrahi-tefahot.co.il
+.fibi.co.il
+.bankotsar.co.il
+.bankmassad.co.il
+.pagi.co.il
+.yahav.co.il
+.unionbank.co.il
+.tfd-bank.com
 
-# Max
+# Credit Cards & Clubs
 .max.co.il
-
-# Isracard & American Express Israel
 .isracard.co.il
 .americanexpress.co.il
+.cal-online.co.il
+.behatsdaa.org.il
+.hist.org.il
 
-# Optional: Google Sheets mirror (comment out if using SQLite only)
+# Optional: Google Sheets mirror & OTP relay (comment out if using SQLite only)
 oauth2.googleapis.com
 sheets.googleapis.com
 www.googleapis.com

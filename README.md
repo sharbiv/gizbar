@@ -11,7 +11,11 @@
 
 ---
 
-Automated Israeli personal finance sync for **Bank Hapoalim, Max, Isracard, and Amex**. Pulls transactions into a local SQLite database (`./data/gizbar.db`) and an optional Google Sheet, running in a Docker container whose outbound traffic is restricted to `proxy/allowlist.txt`.
+Automated Israeli personal finance sync backed by `israeli-bank-scrapers`. Pulls transactions into a local SQLite database (`./data/gizbar.db`) and an optional Google Sheet, running in a Docker container whose outbound traffic is restricted to `proxy/allowlist.txt`.
+
+**Supported institutions** (`--providers` IDs):
+- **Banks:** `hapoalim`, `leumi`, `discount`, `mercantile`, `mizrahi`, `beinleumi`, `otsarHahayal`, `massad`, `pagi`, `yahav`, `union`, `oneZero`
+- **Credit cards & clubs:** `max`, `isracard`, `amex`, `visaCal`, `behatsdaa`, `beyahadBishvilha`
 
 ## 1. Setup
 
@@ -22,7 +26,7 @@ mkdir -p data browser-profile secrets && chmod 700 data browser-profile secrets
 cp .env.example .env && chmod 600 .env
 ```
 
-Edit `.env` and fill in credentials for the providers you want to sync (leave unused ones blank).
+Edit `.env` and fill in credentials for the institutions you use (leave unused ones blank).
 
 ### Optional: Google Sheets mirror
 1. Save your Google service account JSON key to `secrets/google-sa.json`.
@@ -43,7 +47,7 @@ docker compose up -d egress-proxy
 
 ## 2. Running a Sync
 
-**First-time Bank Hapoalim run** (interactive SMS OTP to trust the browser profile):
+**First-time SMS OTP login** (e.g. Bank Hapoalim, to trust the browser profile):
 ```bash
 docker compose run --rm -it gizbar sync --providers hapoalim --interactive-otp
 ```
@@ -54,7 +58,7 @@ docker compose run --rm -it gizbar sync --providers hapoalim --interactive-otp
 docker compose run --rm gizbar sync
 
 # Sync specific providers or override lookback days
-docker compose run --rm gizbar sync --providers max,isracard --days 30
+docker compose run --rm gizbar sync --providers max,isracard,visaCal --days 30
 ```
 
 > [!NOTE]

@@ -13,12 +13,13 @@ from gizbar.otp import GoogleSheetsOtpProvider, TerminalOtpProvider, send_push_n
 from gizbar.pipeline import SyncPipeline
 from gizbar.ports import CredentialProvider, OtpProvider, Scraper, TransactionSink
 from gizbar.scrapers import MockScraper, NodeScraper
+from gizbar.scrapers.mock_scraper import MOCK_PROVIDERS
 from gizbar.sinks import GoogleSheetsSink, SQLiteSink
 
 
 class _MockCredentialProvider:
     def configured_providers(self) -> list[Provider]:
-        return list(Provider)
+        return list(MOCK_PROVIDERS)
 
     def get(self, provider: Provider) -> dict[str, str]:  # noqa: ARG002
         return {"mock": "true"}
@@ -31,7 +32,7 @@ def _build_parser() -> argparse.ArgumentParser:
     sync_cmd = sub.add_parser("sync", help="Scrape configured institutions and update sinks")
     sync_cmd.add_argument(
         "--providers",
-        help="Comma-separated subset: hapoalim,max,isracard,amex",
+        help="Comma-separated provider IDs (e.g. hapoalim,leumi,max,isracard,amex,visaCal)",
     )
     sync_cmd.add_argument("--days", type=int, help="Override lookback window in days")
     sync_cmd.add_argument(
@@ -111,7 +112,7 @@ def _cmd_sync(args: argparse.Namespace, settings: Settings) -> int:
         creds = EnvCredentialProvider()
 
     providers = (
-        [Provider(p.strip().lower()) for p in args.providers.split(",") if p.strip()]
+        [Provider.parse(p) for p in args.providers.split(",") if p.strip()]
         if args.providers
         else None
     )
