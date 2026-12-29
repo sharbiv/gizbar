@@ -1,12 +1,13 @@
 from __future__ import annotations
 
 import logging
-from collections.abc import Sequence
-from dataclasses import dataclass
+import time
+from collections.abc import Callable, Sequence
+from dataclasses import dataclass, replace
 from datetime import date, timedelta
 
 from gizbar.domain import Provider, ScrapeResult
-from gizbar.ports import CredentialProvider, Scraper, TransactionSink
+from gizbar.ports import Categorizer, CredentialProvider, Scraper, TransactionSink
 
 log = logging.getLogger(__name__)
 
@@ -22,7 +23,7 @@ class SyncSummary:
 
 
 class SyncPipeline:
-    """Coordinates scraping configured providers and fanning results out to sinks."""
+    """Coordinates scraping configured providers, categorizing, and fanning out to sinks."""
 
     def __init__(
         self,
@@ -30,12 +31,20 @@ class SyncPipeline:
         sinks: Sequence[TransactionSink],
         credentials: CredentialProvider,
         *,
+        categorizer: Categorizer | None = None,
+        min_date_cutoffs: dict[tuple[str, str], str] | None = None,
         lookback_days: int = 45,
+        provider_delay_seconds: float = 0.0,
+        sleep_fn: Callable[[float], None] = time.sleep,
     ) -> None:
         self._scraper = scraper
         self._sinks = tuple(sinks)
         self._credentials = credentials
+        self._categorizer = categorizer
+        self._min_date_cutoffs = min_date_cutoffs or {}
         self._lookback_days = lookback_days
+        self._provider_delay = provider_delay_seconds
+        self._sleep = sleep_fn
 
     def run(
         self,
@@ -51,7 +60,14 @@ class SyncPipeline:
         start_date = (today or date.today()) - timedelta(days=days)
         summaries: list[SyncSummary] = []
 
-        for provider in target_providers:
+        for idx, provider in enumerate(target_providers):
+            if idx > 0 and self._provider_delay > 0:
+                log.info(
+                    "Rate-limit cooldown: waiting %.1fs before %s",
+                    self._provider_delay,
+                    provider.value,
+                )
+                self._sleep(self._provider_delay)
             summaries.append(self._sync_one(provider, start_date))
         return summaries
 
@@ -62,6 +78,11 @@ class SyncPipeline:
         except Exception as exc:  # noqa: BLE001
             log.error("Provider %s failed before sink dispatch: %s", provider.value, exc)
             result = ScrapeResult(provider=provider, start_date=start_date, error=str(exc))
+
+        if result.ok and self._min_date_cutoffs:
+            result = self._filter_after_cutoffs(result, self._min_date_cutoffs)
+        if result.ok and self._categorizer is not None:
+            result = self._apply_categorizer(result, self._categorizer)
 
         sink_counts: list[tuple[str, int]] = []
         for sink in self._sinks:
@@ -82,3 +103,30 @@ class SyncPipeline:
             written_by_sink=tuple(sink_counts),
             error=result.error,
         )
+
+    @staticmethod
+    def _filter_after_cutoffs(
+        result: ScrapeResult,
+        cutoffs: dict[tuple[str, str], str],
+    ) -> ScrapeResult:
+        """Drop live rows on or before an account's imported historical watermark."""
+        filtered_accounts = []
+        for acc in result.accounts:
+            cutoff = cutoffs.get((acc.provider.value, acc.account_number))
+            if not cutoff:
+                filtered_accounts.append(acc)
+            else:
+                kept = tuple(t for t in acc.transactions if t.date > cutoff)
+                filtered_accounts.append(replace(acc, transactions=kept))
+        return replace(result, accounts=tuple(filtered_accounts))
+
+    @staticmethod
+    def _apply_categorizer(result: ScrapeResult, categorizer: Categorizer) -> ScrapeResult:
+        enriched_accounts = tuple(
+            replace(
+                acc,
+                transactions=tuple(categorizer.categorize(t) for t in acc.transactions),
+            )
+            for acc in result.accounts
+        )
+        return replace(result, accounts=enriched_accounts)

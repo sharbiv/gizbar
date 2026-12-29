@@ -7,6 +7,7 @@ import ipaddress
 import logging
 import os
 import sys
+import time
 from pathlib import Path
 
 logging.basicConfig(
@@ -61,11 +62,41 @@ async def _pipe(reader: asyncio.StreamReader, writer: asyncio.StreamWriter) -> N
             writer.close()
 
 
+class HostRateLimiter:
+    """Per-host token bucket smoothing outbound CONNECT bursts."""
+
+    def __init__(self, rate_per_sec: float, burst: float) -> None:
+        self._rate = rate_per_sec
+        self._burst = burst
+        self._state: dict[str, tuple[float, float]] = {}
+
+    def compute_delay(self, host: str, now: float | None = None) -> float:
+        if self._rate <= 0:
+            return 0.0
+        ts = time.monotonic() if now is None else now
+        tokens, last = self._state.get(host, (self._burst, ts))
+        tokens = min(self._burst, tokens + max(0.0, ts - last) * self._rate)
+        if tokens >= 1.0:
+            self._state[host] = (tokens - 1.0, ts)
+            return 0.0
+        wait = (1.0 - tokens) / self._rate
+        self._state[host] = (0.0, ts + wait)
+        return wait
+
+    async def acquire(self, host: str) -> None:
+        wait = self.compute_delay(host)
+        if wait > 0:
+            log.info("THROTTLE %s (%.2fs)", host, wait)
+            await asyncio.sleep(wait)
+
+
 async def handle_client(
     reader: asyncio.StreamReader,
     writer: asyncio.StreamWriter,
     rules: tuple[str, ...],
+    limiter: HostRateLimiter | None = None,
 ) -> None:
+    remote_writer: asyncio.StreamWriter | None = None
     try:
         request_line = await asyncio.wait_for(reader.readline(), timeout=10)
         if not request_line:
@@ -103,6 +134,9 @@ async def handle_client(
             await writer.drain()
             return
 
+        if limiter is not None:
+            await limiter.acquire(host.lower())
+
         log.info("ALLOW %s:%d", host, port)
         remote_reader, remote_writer = await asyncio.wait_for(
             asyncio.open_connection(host, port),
@@ -118,6 +152,8 @@ async def handle_client(
     except Exception as exc:  # noqa: BLE001
         log.debug("Proxy session closed: %s", exc)
     finally:
+        if remote_writer is not None and not remote_writer.is_closing():
+            remote_writer.close()
         if not writer.is_closing():
             writer.close()
 
@@ -126,10 +162,24 @@ async def serve() -> None:
     allowlist_path = Path(os.environ.get("ALLOWLIST_PATH", "/etc/egress-proxy/allowlist.txt"))
     host = os.environ.get("PROXY_HOST", "0.0.0.0")
     port = int(os.environ.get("PROXY_PORT", "3128"))
+    rate = float(os.environ.get("PROXY_RATE_LIMIT_PER_SEC", "5"))
+    burst = float(os.environ.get("PROXY_RATE_BURST", "15"))
+    limiter = HostRateLimiter(rate_per_sec=rate, burst=burst)
     rules = load_allowlist(allowlist_path)
-    log.info("Listening on %s:%d with %d allowlist rules", host, port, len(rules))
+    log.info(
+        "Listening on %s:%d with %d allowlist rules (rate=%.1f/s burst=%.0f)",
+        host,
+        port,
+        len(rules),
+        rate,
+        burst,
+    )
 
-    server = await asyncio.start_server(lambda r, w: handle_client(r, w, rules), host, port)
+    server = await asyncio.start_server(
+        lambda r, w: handle_client(r, w, rules, limiter),
+        host,
+        port,
+    )
     async with server:
         await server.serve_forever()
 

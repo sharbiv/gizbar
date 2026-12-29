@@ -1,11 +1,16 @@
 from __future__ import annotations
 
 import hashlib
+import re
 from collections import Counter
 from dataclasses import dataclass
-from datetime import date
+from datetime import date, datetime
 from enum import StrEnum
 from typing import Any
+from zoneinfo import ZoneInfo
+
+_BIDI_RE = re.compile(r"[\u200e\u200f\u202a-\u202e\u2066-\u2069]")
+_IL_TZ = ZoneInfo("Asia/Jerusalem")
 
 
 class Provider(StrEnum):
@@ -42,6 +47,8 @@ class Transaction:
     identifier: str
     installments: Installments | None
     fingerprint: str
+    raw_category: str = ""
+    source: str = "scraper"
 
 
 @dataclass(frozen=True, slots=True)
@@ -65,13 +72,27 @@ class ScrapeResult:
 
 
 def normalize_iso_date(raw: str | None) -> str:
+    """Parse ISO dates/timestamps into Israel local YYYY-MM-DD (handles T21/22:00:00Z midnights)."""
     if not raw:
         return ""
-    return raw.strip()[:10]
+    text = raw.strip()
+    if "T" in text:
+        try:
+            dt = datetime.fromisoformat(text.replace("Z", "+00:00"))
+            if dt.tzinfo is not None:
+                return dt.astimezone(_IL_TZ).date().isoformat()
+            return dt.date().isoformat()
+        except ValueError:
+            pass
+    return text[:10]
 
 
-def _normalize_text(raw: str | None) -> str:
-    return " ".join((raw or "").strip().split())
+def clean_text(raw: str | None) -> str:
+    """Strip hidden BiDi control chars and collapse internal whitespace."""
+    if not raw:
+        return ""
+    stripped = _BIDI_RE.sub("", raw)
+    return " ".join(stripped.strip().split())
 
 
 def make_fingerprint(
@@ -93,7 +114,7 @@ def make_fingerprint(
         account_number.strip(),
         txn_date,
         str(cents),
-        identifier.strip() or _normalize_text(description).lower(),
+        identifier.strip() or clean_text(description).lower(),
         inst,
         str(occurrence),
     ]
@@ -112,12 +133,15 @@ def parse_raw_transactions(
     for raw in raw_txns:
         txn_date = normalize_iso_date(raw.get("date"))
         processed_date = normalize_iso_date(raw.get("processedDate"))
-        charged = float(raw.get("chargedAmount", 0.0))
-        original = float(raw.get("originalAmount", charged))
+        raw_charged = raw.get("chargedAmount")
+        raw_original = raw.get("originalAmount")
+        fallback = raw_original if raw_original is not None else 0.0
+        charged = float(raw_charged if raw_charged is not None else fallback)
+        original = float(raw_original if raw_original is not None else charged)
         currency = str(raw.get("originalCurrency") or "ILS").upper()
-        description = _normalize_text(raw.get("description"))
-        memo = _normalize_text(raw.get("memo"))
-        category = _normalize_text(raw.get("category"))
+        description = clean_text(raw.get("description"))
+        memo = clean_text(raw.get("memo"))
+        raw_cat = clean_text(raw.get("category"))
         raw_status = str(raw.get("status", "completed")).lower()
         status = (
             TransactionStatus.PENDING
@@ -164,11 +188,13 @@ def parse_raw_transactions(
                 original_currency=currency,
                 description=description,
                 memo=memo,
-                category=category,
+                category=raw_cat,
                 status=status,
                 identifier=identifier,
                 installments=installments,
                 fingerprint=fp,
+                raw_category=raw_cat,
+                source="scraper",
             )
         )
 

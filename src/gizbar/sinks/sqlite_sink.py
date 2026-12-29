@@ -29,6 +29,8 @@ CREATE TABLE IF NOT EXISTS transactions (
     description TEXT NOT NULL,
     memo TEXT NOT NULL,
     category TEXT NOT NULL,
+    raw_category TEXT NOT NULL DEFAULT '',
+    source TEXT NOT NULL DEFAULT 'scraper',
     status TEXT NOT NULL,
     identifier TEXT NOT NULL,
     installment_number INTEGER,
@@ -69,6 +71,17 @@ class SQLiteSink:
     def _init_db(self) -> None:
         with self._connect() as conn:
             conn.executescript(_SCHEMA_SQL)
+            existing_cols = {
+                row[1] for row in conn.execute("PRAGMA table_info(transactions)").fetchall()
+            }
+            if "raw_category" not in existing_cols:
+                conn.execute(
+                    "ALTER TABLE transactions ADD COLUMN raw_category TEXT NOT NULL DEFAULT ''"
+                )
+            if "source" not in existing_cols:
+                conn.execute(
+                    "ALTER TABLE transactions ADD COLUMN source TEXT NOT NULL DEFAULT 'scraper'"
+                )
         os.chmod(self.db_path, 0o600)
 
     def write(self, result: ScrapeResult) -> int:
@@ -129,6 +142,8 @@ class SQLiteSink:
                         t.description,
                         t.memo,
                         t.category,
+                        t.raw_category,
+                        t.source,
                         t.status.value,
                         t.identifier,
                         t.installments.number if t.installments else None,
@@ -142,13 +157,24 @@ class SQLiteSink:
                     INSERT INTO transactions (
                         fingerprint, provider, account_number, date, processed_date,
                         charged_amount, original_amount, original_currency,
-                        description, memo, category, status, identifier,
-                        installment_number, installment_total, scraped_at
-                    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                        description, memo, category, raw_category, source,
+                        status, identifier, installment_number, installment_total, scraped_at
+                    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                     ON CONFLICT(fingerprint) DO UPDATE SET
                         processed_date = excluded.processed_date,
-                        memo = COALESCE(NULLIF(excluded.memo, ''), transactions.memo),
-                        category = COALESCE(NULLIF(excluded.category, ''), transactions.category),
+                        memo = CASE
+                            WHEN transactions.memo NOT IN ('', 'General') THEN transactions.memo
+                            ELSE COALESCE(NULLIF(excluded.memo, ''), transactions.memo)
+                        END,
+                        category = CASE
+                            WHEN transactions.category NOT IN ('', 'General')
+                            THEN transactions.category
+                            ELSE COALESCE(NULLIF(excluded.category, ''), transactions.category)
+                        END,
+                        raw_category = COALESCE(
+                            NULLIF(excluded.raw_category, ''),
+                            transactions.raw_category
+                        ),
                         status = excluded.status,
                         scraped_at = excluded.scraped_at
                     """,
@@ -165,6 +191,39 @@ class SQLiteSink:
                 (result.provider.value, now, start_iso, written),
             )
             return written
+
+    def imported_cutoffs(self) -> dict[tuple[str, str], str]:
+        """Return {(provider, account_number): max_date} for non-scraper historical imports."""
+        rows = self.query(
+            """
+            SELECT provider, account_number, MAX(date) AS max_date
+            FROM transactions
+            WHERE source != 'scraper'
+            GROUP BY provider, account_number
+            """
+        )
+        return {
+            (str(r["provider"]), str(r["account_number"])): str(r["max_date"])
+            for r in rows
+            if r["max_date"]
+        }
+
+    def merchant_category_history(self) -> list[tuple[str, str, str, int]]:
+        """Return (description, category, memo, frequency) for learned categorization."""
+        rows = self.query(
+            """
+            SELECT description, category, memo, COUNT(*) AS freq
+            FROM transactions
+            WHERE (category != '' AND category != 'General')
+               OR (memo != '' AND memo != 'General')
+            GROUP BY description, category, memo
+            ORDER BY freq DESC
+            """
+        )
+        return [
+            (str(r["description"]), str(r["category"]), str(r["memo"]), int(r["freq"]))
+            for r in rows
+        ]
 
     def query(self, sql: str, params: tuple[Any, ...] = ()) -> list[dict[str, Any]]:
         """Execute a strictly read-only SQL query (safe for AI agents)."""

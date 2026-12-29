@@ -3,13 +3,16 @@
 .env.*
 !.env.example
 secrets/
+certs/*
+!certs/.gitkeep
 *.pem
 *.key
 service-account*.json
 
-# Financial data, backups & browser state (NEVER commit)
+# Financial data, backups, local-only scripts & browser state (NEVER commit)
 data/
 backups/
+local/
 browser-profile/
 *.db
 *.db-wal

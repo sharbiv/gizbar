@@ -97,3 +97,55 @@ def test_env_credential_provider_reads_docker_secret_files(tmp_path: Path, monke
     provider = EnvCredentialProvider()
     assert Provider.MAX in provider.configured_providers()
     assert provider.get(Provider.MAX) == {"username": "alice", "password": "s3cr3t"}
+
+
+def test_pipeline_applies_provider_cooldown_and_additional_info_timeout(tmp_path: Path) -> None:
+    sleeps: list[float] = []
+    sqlite_sink = SQLiteSink(tmp_path / "gizbar.db")
+    pipeline = SyncPipeline(
+        MockScraper(),
+        [sqlite_sink],
+        _StaticCreds(),
+        provider_delay_seconds=7.5,
+        sleep_fn=sleeps.append,
+    )
+    pipeline.run(
+        providers=[Provider.ISRACARD, Provider.AMEX, Provider.MAX],
+        today=date(2026, 12, 27),
+    )
+    assert sleeps == [7.5, 7.5]
+
+    scraper = NodeScraper(tmp_path / "run.mjs", additional_info=True, request_delay_ms=1200)
+    assert scraper._timeout == 600
+    with patch("gizbar.scrapers.node_scraper.subprocess.run") as mock_run:
+        mock_run.return_value = subprocess.CompletedProcess(
+            args=["node"],
+            returncode=0,
+            stdout=json.dumps({"success": True, "accounts": []}),
+            stderr="",
+        )
+        scraper.scrape(Provider.ISRACARD, {"id": "1"}, date(2026, 12, 1))
+    sent = json.loads(mock_run.call_args.kwargs["input"])
+    assert sent["additionalTransactionInformation"] is True
+    assert sent["requestDelayMs"] == 1200
+
+
+def test_node_scraper_clears_stale_chromium_singleton_locks(tmp_path: Path) -> None:
+    profile_root = tmp_path / "profiles"
+    hapoalim_dir = profile_root / "hapoalim"
+    hapoalim_dir.mkdir(parents=True)
+    dangling_lock = hapoalim_dir / "SingletonLock"
+    dangling_lock.symlink_to("deadcontainer-17")
+    assert dangling_lock.is_symlink()
+
+    scraper = NodeScraper(tmp_path / "run.mjs", browser_profile_dir=profile_root)
+    with patch("gizbar.scrapers.node_scraper.subprocess.run") as mock_run:
+        mock_run.return_value = subprocess.CompletedProcess(
+            args=["node"],
+            returncode=0,
+            stdout=json.dumps({"success": True, "accounts": []}),
+            stderr="",
+        )
+        scraper.scrape(Provider.HAPOALIM, {"userCode": "u"}, date(2026, 12, 1))
+
+    assert not dangling_lock.is_symlink()
