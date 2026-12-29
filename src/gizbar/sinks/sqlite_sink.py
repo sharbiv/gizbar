@@ -214,8 +214,7 @@ class SQLiteSink:
             """
             SELECT description, category, memo, COUNT(*) AS freq
             FROM transactions
-            WHERE (category != '' AND category != 'General')
-               OR (memo != '' AND memo != 'General')
+            WHERE category NOT IN ('', 'General')
             GROUP BY description, category, memo
             ORDER BY freq DESC
             """
