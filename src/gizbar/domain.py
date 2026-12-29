@@ -63,6 +63,18 @@ BANK_PROVIDERS: frozenset[Provider] = frozenset(
     }
 )
 
+# Outbound checking-bank debit substrings that settle itemized credit card bills.
+CARD_SETTLEMENT_KEYWORDS_BY_PROVIDER: dict[Provider, tuple[str, ...]] = {
+    Provider.MAX: ("מקס איט", "לאומי קארד"),
+    Provider.ISRACARD: ("ישראכרט",),
+    Provider.AMEX: ("אמריקן אקספרס", "פרימיום אקספרס"),
+    Provider.VISA_CAL: ("ויזה כאל", "כ.א.ל", "כרטיסי אשראי לישראל", "דיינרס"),
+}
+
+ALL_CARD_SETTLEMENT_KEYWORDS: tuple[str, ...] = tuple(
+    kw for kws in CARD_SETTLEMENT_KEYWORDS_BY_PROVIDER.values() for kw in kws
+)
+
 
 class TransactionStatus(StrEnum):
     COMPLETED = "completed"

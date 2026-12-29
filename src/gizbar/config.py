@@ -115,6 +115,8 @@ class Settings:
     lookback_days: int = 45
     combine_installments: bool = False
     additional_info: bool = False
+    skip_card_settlements: bool = True
+    ignore_patterns: tuple[str, ...] = ()
     provider_delay_seconds: float = 15.0
     request_delay_ms: int = 1200
     show_browser: bool = False
@@ -135,6 +137,13 @@ class Settings:
             combine_installments=os.environ.get("GIZBAR_COMBINE_INSTALLMENTS", "false").lower()
             == "true",
             additional_info=os.environ.get("GIZBAR_ADDITIONAL_INFO", "false").lower() == "true",
+            skip_card_settlements=os.environ.get("GIZBAR_SKIP_CARD_SETTLEMENTS", "true").lower()
+            == "true",
+            ignore_patterns=tuple(
+                p.strip().lower()
+                for p in os.environ.get("GIZBAR_IGNORE_PATTERNS", "").split(",")
+                if p.strip()
+            ),
             provider_delay_seconds=float(os.environ.get("GIZBAR_PROVIDER_DELAY_SECONDS", "15")),
             request_delay_ms=int(os.environ.get("GIZBAR_REQUEST_DELAY_MS", "1200")),
             show_browser=os.environ.get("GIZBAR_SHOW_BROWSER", "false").lower() == "true",

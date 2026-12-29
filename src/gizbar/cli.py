@@ -124,6 +124,8 @@ def _cmd_sync(args: argparse.Namespace, settings: Settings) -> int:
         creds,
         categorizer=categorizer,
         min_date_cutoffs=sqlite_sink.imported_cutoffs(),
+        skip_card_settlements=settings.skip_card_settlements,
+        ignore_patterns=settings.ignore_patterns,
         lookback_days=settings.lookback_days,
         provider_delay_seconds=delay,
     )

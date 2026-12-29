@@ -4,22 +4,12 @@ import re
 from collections.abc import Iterable
 from dataclasses import replace
 
-from gizbar.domain import BANK_PROVIDERS, Transaction, clean_text
+from gizbar.domain import ALL_CARD_SETTLEMENT_KEYWORDS, BANK_PROVIDERS, Transaction, clean_text
 
 # Strip order suffixes (*AB12CD34), Hebrew/ASCII punctuation, and trailing branch digits.
 _ORDER_CODE_RE = re.compile(r"\*[A-Za-z0-9_-]+.*$")
 _PUNCT_RE = re.compile(r"[\"'״׳`.,/\\()\-]+")
 _TRAILING_DIGITS_RE = re.compile(r"[\s#]+\d+$")
-
-# Outbound bank checking debits that settle itemized credit card bills (avoid double-counting).
-_CARD_SETTLEMENT_KEYWORDS: tuple[str, ...] = (
-    "ישראכרט",
-    "אמריקן אקספרס",
-    "מקס איט",
-    "לאומי קארד",
-    "ויזה כאל",
-    "כ.א.ל",
-)
 
 # Fallback mapping from Israeli issuer Hebrew MCC labels to canonical English categories.
 _HEBREW_MCC_RULES: tuple[tuple[tuple[str, ...], str], ...] = (
@@ -72,6 +62,14 @@ class SmartCategorizer:
         norm_desc = clean_text(txn.description).lower()
         mkey = normalize_merchant_key(txn.description)
 
+        # Checking-bank credit card payoffs take precedence over learned history.
+        if (
+            txn.provider in BANK_PROVIDERS
+            and txn.charged_amount < 0
+            and any(kw in norm_desc for kw in ALL_CARD_SETTLEMENT_KEYWORDS)
+        ):
+            return replace(txn, category="Credit Card Payment")
+
         # Tier 1: exact or normalized merchant match from DB history.
         matched = self._exact.get(norm_desc) or self._by_key.get(mkey)
         if matched is not None:
@@ -79,12 +77,9 @@ class SmartCategorizer:
             memo = txn.memo or learned_memo
             return replace(txn, category=cat, memo=memo)
 
-        # Bank checking account heuristics (avoid double-counting card bill debits & tag inflows).
-        if txn.provider in BANK_PROVIDERS:
-            if txn.charged_amount < 0 and any(kw in norm_desc for kw in _CARD_SETTLEMENT_KEYWORDS):
-                return replace(txn, category="Credit Card Payment")
-            if txn.charged_amount > 0:
-                return replace(txn, category="Income")
+        # Default unseen positive inflows on checking accounts to Income.
+        if txn.provider in BANK_PROVIDERS and txn.charged_amount > 0:
+            return replace(txn, category="Income")
 
         # Tier 2: translate bank Hebrew MCC into canonical English category.
         raw_cat = txn.raw_category or txn.category
