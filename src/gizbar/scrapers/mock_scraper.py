@@ -109,6 +109,9 @@ _FIXTURES: dict[Provider, list[dict[str, Any]]] = {
 }
 
 
+MOCK_PROVIDERS: tuple[Provider, ...] = tuple(_FIXTURES.keys())
+
+
 class MockScraper:
     """Deterministic local fixture scraper for credential-free testing."""
 
@@ -125,6 +128,6 @@ class MockScraper:
                 balance=acc["balance"],
                 transactions=parse_raw_transactions(provider, acc["accountNumber"], acc["txns"]),
             )
-            for acc in _FIXTURES[provider]
+            for acc in _FIXTURES.get(provider, ())
         )
         return ScrapeResult(provider=provider, start_date=start_date, accounts=accounts)

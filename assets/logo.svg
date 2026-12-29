@@ -1,88 +1,189 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512" role="img" aria-label="gizbar logo">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512" role="img" aria-label="gizbar animated treasurer logo">
   <defs>
-    <radialGradient id="bg" cx="35%" cy="28%" r="78%">
-      <stop offset="0%" stop-color="#152B3C"/>
-      <stop offset="55%" stop-color="#0D1B28"/>
+    <style>
+      .head-group {
+        transform-box: fill-box;
+        transform-origin: 50% 85%;
+        animation: headBob 4.2s ease-in-out infinite;
+      }
+      .eyes {
+        transform-box: fill-box;
+        transform-origin: 50% 50%;
+        animation: blink 4.8s ease-in-out infinite;
+      }
+      .coin {
+        transform-box: fill-box;
+        transform-origin: 50% 50%;
+        animation: floatCoin 3.2s ease-in-out infinite;
+      }
+      .sparkle-a {
+        transform-box: fill-box;
+        transform-origin: 50% 50%;
+        animation: twinkle 2.8s ease-in-out infinite;
+      }
+      .sparkle-b {
+        transform-box: fill-box;
+        transform-origin: 50% 50%;
+        animation: twinkle 2.8s ease-in-out 1.4s infinite;
+      }
+      @keyframes headBob {
+        0%, 100% { transform: translateY(0px) rotate(0deg); }
+        50% { transform: translateY(-4px) rotate(-1.2deg); }
+      }
+      @keyframes blink {
+        0%, 44%, 50%, 100% { transform: scaleY(1); }
+        47% { transform: scaleY(0.1); }
+      }
+      @keyframes floatCoin {
+        0%, 100% { transform: translateY(0px) rotate(-4deg); }
+        50% { transform: translateY(-10px) rotate(5deg); }
+      }
+      @keyframes twinkle {
+        0%, 100% { opacity: 0.25; transform: scale(0.8); }
+        50% { opacity: 1; transform: scale(1.15); }
+      }
+    </style>
+
+    <radialGradient id="bg" cx="40%" cy="30%" r="75%">
+      <stop offset="0%" stop-color="#152C3E"/>
+      <stop offset="58%" stop-color="#0D1B28"/>
       <stop offset="100%" stop-color="#071019"/>
     </radialGradient>
 
-    <radialGradient id="glow" cx="50%" cy="48%" r="44%">
-      <stop offset="0%" stop-color="#E1BD63" stop-opacity="0.20"/>
-      <stop offset="60%" stop-color="#E1BD63" stop-opacity="0.05"/>
+    <radialGradient id="glow" cx="52%" cy="46%" r="44%">
+      <stop offset="0%" stop-color="#E1BD63" stop-opacity="0.18"/>
+      <stop offset="65%" stop-color="#E1BD63" stop-opacity="0.04"/>
       <stop offset="100%" stop-color="#E1BD63" stop-opacity="0"/>
     </radialGradient>
 
     <linearGradient id="gold" x1="15%" y1="10%" x2="85%" y2="90%">
-      <stop offset="0%" stop-color="#F7E3A3"/>
-      <stop offset="35%" stop-color="#E1BD63"/>
-      <stop offset="70%" stop-color="#C39638"/>
-      <stop offset="100%" stop-color="#9A7222"/>
+      <stop offset="0%" stop-color="#F8E6AC"/>
+      <stop offset="45%" stop-color="#E1BD63"/>
+      <stop offset="100%" stop-color="#B3852B"/>
     </linearGradient>
 
-    <linearGradient id="goldSoft" x1="0%" y1="0%" x2="100%" y2="100%">
+    <linearGradient id="visor" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#38B287"/>
+      <stop offset="55%" stop-color="#228060"/>
+      <stop offset="100%" stop-color="#14563F"/>
+    </linearGradient>
+
+    <linearGradient id="suit" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#233E54"/>
+      <stop offset="100%" stop-color="#132636"/>
+    </linearGradient>
+
+    <linearGradient id="borderGold" x1="0%" y1="0%" x2="100%" y2="100%">
       <stop offset="0%" stop-color="#F3DC96" stop-opacity="0.55"/>
       <stop offset="50%" stop-color="#C99D3F" stop-opacity="0.20"/>
       <stop offset="100%" stop-color="#F3DC96" stop-opacity="0.45"/>
     </linearGradient>
 
-    <filter id="emboss" x="-15%" y="-15%" width="130%" height="130%">
-      <feDropShadow dx="0" dy="6" stdDeviation="8" flood-color="#03080D" flood-opacity="0.55"/>
-    </filter>
+    <clipPath id="badgeClip">
+      <rect x="16" y="16" width="480" height="480" rx="108"/>
+    </clipPath>
   </defs>
 
-  <!-- Base rounded badge -->
-  <rect x="16" y="16" width="480" height="480" rx="108" fill="url(#bg)"/>
-  <rect x="16" y="16" width="480" height="480" rx="108" fill="url(#glow)"/>
-  <rect x="20" y="20" width="472" height="472" rx="104" fill="none" stroke="url(#goldSoft)" stroke-width="2.5"/>
+  <g clip-path="url(#badgeClip)">
+    <!-- Badge background -->
+    <rect x="16" y="16" width="480" height="480" rx="108" fill="url(#bg)"/>
+    <rect x="16" y="16" width="480" height="480" rx="108" fill="url(#glow)"/>
 
-  <!-- Precision treasury seal rings -->
-  <circle cx="256" cy="256" r="192" fill="none" stroke="#E1BD63" stroke-opacity="0.16" stroke-width="1.5"/>
-  <circle cx="256" cy="256" r="178" fill="none" stroke="#E1BD63" stroke-opacity="0.34" stroke-width="1.5" stroke-dasharray="3 9"/>
+    <!-- Subtle circular halo behind character -->
+    <circle cx="246" cy="242" r="154" fill="#13283A" fill-opacity="0.45" stroke="#E1BD63" stroke-opacity="0.14" stroke-width="2"/>
 
-  <!-- 12 vault-dial markers -->
-  <g stroke="url(#gold)" stroke-linecap="round" opacity="0.72">
-    <line x1="256" y1="68" x2="256" y2="86" stroke-width="3.5"/>
-    <line x1="256" y1="426" x2="256" y2="444" stroke-width="3.5"/>
-    <line x1="68" y1="256" x2="86" y2="256" stroke-width="3.5"/>
-    <line x1="426" y1="256" x2="444" y2="256" stroke-width="3.5"/>
+    <!-- Suit torso & shoulders -->
+    <g>
+      <path d="M 96 496 C 102 396 154 352 246 352 C 338 352 390 396 396 496 Z" fill="url(#suit)"/>
+      <!-- Shirt V-neck -->
+      <polygon points="208,354 246,442 284,354" fill="#F5F0E4"/>
+      <!-- Lapels -->
+      <polygon points="208,354 176,374 218,452 246,442" fill="#2B4B64"/>
+      <polygon points="284,354 316,374 274,452 246,442" fill="#2B4B64"/>
+      <!-- Gold tie -->
+      <polygon points="236,360 256,360 252,380 240,380" fill="url(#gold)"/>
+      <polygon points="240,380 252,380 260,446 246,464 232,446" fill="url(#gold)"/>
+      <!-- Gold pocket square -->
+      <polygon points="300,424 334,424 328,410 310,414" fill="url(#gold)" opacity="0.88"/>
+      <!-- Neck -->
+      <rect x="222" y="314" width="48" height="46" rx="20" fill="#E6BC94"/>
+      <path d="M 222 332 Q 246 346 270 332 L 270 322 L 222 322 Z" fill="#D4A378" opacity="0.45"/>
+    </g>
 
-    <line x1="350" y1="93" x2="342" y2="106" stroke-width="2"/>
-    <line x1="419" y1="162" x2="406" y2="170" stroke-width="2"/>
-    <line x1="419" y1="350" x2="406" y2="342" stroke-width="2"/>
-    <line x1="350" y1="419" x2="342" y2="406" stroke-width="2"/>
-    <line x1="162" y1="419" x2="170" y2="406" stroke-width="2"/>
-    <line x1="93" y1="350" x2="106" y2="342" stroke-width="2"/>
-    <line x1="93" y1="162" x2="106" y2="170" stroke-width="2"/>
-    <line x1="162" y1="93" x2="170" y2="106" stroke-width="2"/>
+    <!-- Animated Head + Banker's Visor -->
+    <g class="head-group">
+      <!-- Ears -->
+      <circle cx="158" cy="236" r="20" fill="#E9C098"/>
+      <circle cx="334" cy="236" r="20" fill="#E9C098"/>
+
+      <!-- Hair back/top -->
+      <path d="M 156 226 C 154 148 192 114 246 114 C 300 114 338 148 336 226 Z" fill="#1E3042"/>
+
+      <!-- Face oval -->
+      <rect x="164" y="152" width="164" height="178" rx="80" fill="#F4CEAA"/>
+
+      <!-- Subtle side hair bangs -->
+      <path d="M 164 206 C 166 168 194 148 246 148 C 298 148 326 168 328 206 C 314 188 286 178 246 178 C 206 178 178 188 164 206 Z" fill="#1E3042"/>
+
+      <!-- Warm cheeks -->
+      <ellipse cx="192" cy="260" rx="14" ry="8" fill="#E5987E" opacity="0.32"/>
+      <ellipse cx="300" cy="260" rx="14" ry="8" fill="#E5987E" opacity="0.32"/>
+
+      <!-- Round gold spectacles + blinking eyes -->
+      <g>
+        <circle cx="212" cy="236" r="28" fill="#0F202E" fill-opacity="0.10" stroke="url(#gold)" stroke-width="5.5"/>
+        <circle cx="280" cy="236" r="28" fill="#0F202E" fill-opacity="0.10" stroke="url(#gold)" stroke-width="5.5"/>
+        <path d="M 240 236 Q 246 231 252 236" fill="none" stroke="url(#gold)" stroke-width="5" stroke-linecap="round"/>
+        <line x1="166" y1="234" x2="184" y2="236" stroke="url(#gold)" stroke-width="4.5" stroke-linecap="round"/>
+        <line x1="308" y1="236" x2="326" y2="234" stroke="url(#gold)" stroke-width="4.5" stroke-linecap="round"/>
+
+        <!-- Blinking eyes -->
+        <g class="eyes">
+          <circle cx="212" cy="236" r="7.5" fill="#182838"/>
+          <circle cx="215" cy="233" r="2.5" fill="#FFFFFF"/>
+          <circle cx="280" cy="236" r="7.5" fill="#182838"/>
+          <circle cx="283" cy="233" r="2.5" fill="#FFFFFF"/>
+        </g>
+      </g>
+
+      <!-- Simple nose -->
+      <path d="M 246 244 Q 252 258 244 264" fill="none" stroke="#D5A379" stroke-width="4" stroke-linecap="round"/>
+
+      <!-- Neat friendly mustache & smile -->
+      <path d="M 246 276 C 234 268 214 274 208 286 C 222 288 238 284 246 280 C 254 284 270 288 284 286 C 278 274 258 268 246 276 Z" fill="#223548"/>
+      <path d="M 230 294 Q 246 306 262 294" fill="none" stroke="#9D684A" stroke-width="4" stroke-linecap="round"/>
+
+      <!-- Iconic Green Banker's Visor -->
+      <g>
+        <!-- Visor headband strap -->
+        <path d="M 156 178 C 168 156 324 156 336 178 L 334 192 C 320 172 172 172 158 192 Z" fill="url(#gold)"/>
+        <!-- Translucent emerald sunshade brim -->
+        <path d="M 146 184 C 174 158 318 158 346 184 C 334 212 158 212 146 184 Z" fill="url(#visor)" opacity="0.93" stroke="#7AE0B8" stroke-opacity="0.45" stroke-width="2.5"/>
+        <!-- Glossy highlight on visor -->
+        <path d="M 186 178 C 218 168 272 168 302 177" fill="none" stroke="#B7F4DC" stroke-opacity="0.50" stroke-width="4" stroke-linecap="round"/>
+      </g>
+    </g>
+
+    <!-- Floating Animated Shekel Coin -->
+    <g class="coin">
+      <circle cx="394" cy="146" r="42" fill="url(#gold)" stroke="#FCECC0" stroke-width="3"/>
+      <circle cx="394" cy="146" r="33" fill="none" stroke="#9A7020" stroke-opacity="0.55" stroke-width="2" stroke-dasharray="4 4"/>
+      <text
+        x="394"
+        y="160"
+        text-anchor="middle"
+        fill="#0D1B28"
+        font-family="ui-sans-serif, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif"
+        font-size="40"
+        font-weight="800"
+      >₪</text>
+    </g>
+
+    <!-- Subtle gold sparkles -->
+    <polygon class="sparkle-a" points="444,96 448,106 458,110 448,114 444,124 440,114 430,110 440,106" fill="#F8E6AC"/>
+    <polygon class="sparkle-b" points="348,88 351,95 358,98 351,101 348,108 345,101 338,98 345,95" fill="#F8E6AC"/>
   </g>
 
-  <!-- Main geometric Treasurer Vault-G Emblem -->
-  <g filter="url(#emboss)">
-    <!-- Circular G-arc with horizontal vault crossbar -->
-    <path
-      d="M 353 169
-         A 130 130 0 1 0 386 256
-         L 304 256"
-      fill="none"
-      stroke="url(#gold)"
-      stroke-width="30"
-      stroke-linecap="round"
-      stroke-linejoin="round"
-    />
-
-    <!-- Inner coined hairline arc -->
-    <path
-      d="M 324 194
-         A 92 92 0 1 0 344 282"
-      fill="none"
-      stroke="#F7E3A3"
-      stroke-opacity="0.38"
-      stroke-width="3.5"
-      stroke-linecap="round"
-    />
-
-    <!-- Center treasury jewel pivot -->
-    <circle cx="256" cy="256" r="24" fill="#0B1622" stroke="url(#gold)" stroke-width="6"/>
-    <polygon points="256,243 269,256 256,269 243,256" fill="url(#gold)"/>
-  </g>
+  <!-- Outer hairline gold frame -->
+  <rect x="20" y="20" width="472" height="472" rx="104" fill="none" stroke="url(#borderGold)" stroke-width="2.5"/>
 </svg>

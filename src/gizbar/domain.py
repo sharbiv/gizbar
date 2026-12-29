@@ -14,10 +14,54 @@ _IL_TZ = ZoneInfo("Asia/Jerusalem")
 
 
 class Provider(StrEnum):
+    # Banks
     HAPOALIM = "hapoalim"
+    LEUMI = "leumi"
+    DISCOUNT = "discount"
+    MERCANTILE = "mercantile"
+    MIZRAHI = "mizrahi"
+    BEINLEUMI = "beinleumi"
+    OTSAR_HAHAYAL = "otsarHahayal"
+    MASSAD = "massad"
+    PAGI = "pagi"
+    YAHAV = "yahav"
+    UNION = "union"
+    ONE_ZERO = "oneZero"
+    # Credit cards & clubs
     MAX = "max"
     ISRACARD = "isracard"
     AMEX = "amex"
+    VISA_CAL = "visaCal"
+    BEHATSDAA = "behatsdaa"
+    BEYAHAD_BISHVILHA = "beyahadBishvilha"
+
+    @classmethod
+    def parse(cls, raw: str) -> Provider:
+        """Case- and underscore-insensitive lookup (e.g. 'visacal' / 'visa_cal' -> VISA_CAL)."""
+        needle = raw.strip().lower().replace("_", "").replace("-", "")
+        for member in cls:
+            if member.value.lower() == needle or member.name.lower().replace("_", "") == needle:
+                return member
+        valid = ", ".join(m.value for m in cls)
+        raise ValueError(f"Unknown provider '{raw}'. Supported: {valid}")
+
+
+BANK_PROVIDERS: frozenset[Provider] = frozenset(
+    {
+        Provider.HAPOALIM,
+        Provider.LEUMI,
+        Provider.DISCOUNT,
+        Provider.MERCANTILE,
+        Provider.MIZRAHI,
+        Provider.BEINLEUMI,
+        Provider.OTSAR_HAHAYAL,
+        Provider.MASSAD,
+        Provider.PAGI,
+        Provider.YAHAV,
+        Provider.UNION,
+        Provider.ONE_ZERO,
+    }
+)
 
 
 class TransactionStatus(StrEnum):

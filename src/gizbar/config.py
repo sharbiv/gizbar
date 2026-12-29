@@ -7,10 +7,59 @@ from pathlib import Path
 from gizbar.domain import Provider
 
 PROVIDER_CREDENTIAL_FIELDS: dict[Provider, tuple[tuple[str, str], ...]] = {
+    # Banks
     Provider.HAPOALIM: (
         ("userCode", "GIZBAR_HAPOALIM_USER_CODE"),
         ("password", "GIZBAR_HAPOALIM_PASSWORD"),
     ),
+    Provider.LEUMI: (
+        ("username", "GIZBAR_LEUMI_USERNAME"),
+        ("password", "GIZBAR_LEUMI_PASSWORD"),
+    ),
+    Provider.DISCOUNT: (
+        ("id", "GIZBAR_DISCOUNT_ID"),
+        ("password", "GIZBAR_DISCOUNT_PASSWORD"),
+        ("num", "GIZBAR_DISCOUNT_NUM"),
+    ),
+    Provider.MERCANTILE: (
+        ("id", "GIZBAR_MERCANTILE_ID"),
+        ("password", "GIZBAR_MERCANTILE_PASSWORD"),
+        ("num", "GIZBAR_MERCANTILE_NUM"),
+    ),
+    Provider.MIZRAHI: (
+        ("username", "GIZBAR_MIZRAHI_USERNAME"),
+        ("password", "GIZBAR_MIZRAHI_PASSWORD"),
+    ),
+    Provider.BEINLEUMI: (
+        ("username", "GIZBAR_BEINLEUMI_USERNAME"),
+        ("password", "GIZBAR_BEINLEUMI_PASSWORD"),
+    ),
+    Provider.OTSAR_HAHAYAL: (
+        ("username", "GIZBAR_OTSAR_HAHAYAL_USERNAME"),
+        ("password", "GIZBAR_OTSAR_HAHAYAL_PASSWORD"),
+    ),
+    Provider.MASSAD: (
+        ("username", "GIZBAR_MASSAD_USERNAME"),
+        ("password", "GIZBAR_MASSAD_PASSWORD"),
+    ),
+    Provider.PAGI: (
+        ("username", "GIZBAR_PAGI_USERNAME"),
+        ("password", "GIZBAR_PAGI_PASSWORD"),
+    ),
+    Provider.YAHAV: (
+        ("username", "GIZBAR_YAHAV_USERNAME"),
+        ("nationalID", "GIZBAR_YAHAV_NATIONAL_ID"),
+        ("password", "GIZBAR_YAHAV_PASSWORD"),
+    ),
+    Provider.UNION: (
+        ("username", "GIZBAR_UNION_USERNAME"),
+        ("password", "GIZBAR_UNION_PASSWORD"),
+    ),
+    Provider.ONE_ZERO: (
+        ("email", "GIZBAR_ONE_ZERO_EMAIL"),
+        ("password", "GIZBAR_ONE_ZERO_PASSWORD"),
+    ),
+    # Credit cards & clubs
     Provider.MAX: (
         ("username", "GIZBAR_MAX_USERNAME"),
         ("password", "GIZBAR_MAX_PASSWORD"),
@@ -24,6 +73,25 @@ PROVIDER_CREDENTIAL_FIELDS: dict[Provider, tuple[tuple[str, str], ...]] = {
         ("id", "GIZBAR_AMEX_ID"),
         ("card6Digits", "GIZBAR_AMEX_CARD6"),
         ("password", "GIZBAR_AMEX_PASSWORD"),
+    ),
+    Provider.VISA_CAL: (
+        ("username", "GIZBAR_VISA_CAL_USERNAME"),
+        ("password", "GIZBAR_VISA_CAL_PASSWORD"),
+    ),
+    Provider.BEHATSDAA: (
+        ("id", "GIZBAR_BEHATSDAA_ID"),
+        ("password", "GIZBAR_BEHATSDAA_PASSWORD"),
+    ),
+    Provider.BEYAHAD_BISHVILHA: (
+        ("id", "GIZBAR_BEYAHAD_BISHVILHA_ID"),
+        ("password", "GIZBAR_BEYAHAD_BISHVILHA_PASSWORD"),
+    ),
+}
+
+PROVIDER_OPTIONAL_CREDENTIAL_FIELDS: dict[Provider, tuple[tuple[str, str], ...]] = {
+    Provider.ONE_ZERO: (
+        ("phoneNumber", "GIZBAR_ONE_ZERO_PHONE_NUMBER"),
+        ("otpLongTermToken", "GIZBAR_ONE_ZERO_OTP_LONG_TERM_TOKEN"),
     ),
 }
 
@@ -100,4 +168,8 @@ class EnvCredentialProvider:
                 creds[scraper_field] = val
         if missing:
             raise ValueError(f"Missing credentials for {provider.value}: {', '.join(missing)}")
+        for scraper_field, env_var in PROVIDER_OPTIONAL_CREDENTIAL_FIELDS.get(provider, ()):
+            val = _read_secret(env_var)
+            if val is not None:
+                creds[scraper_field] = val
         return creds

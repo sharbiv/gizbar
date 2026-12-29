@@ -7,14 +7,14 @@ from unittest.mock import patch
 from gizbar.config import EnvCredentialProvider
 from gizbar.domain import Provider, ScrapeResult
 from gizbar.pipeline import SyncPipeline
-from gizbar.scrapers.mock_scraper import MockScraper
+from gizbar.scrapers.mock_scraper import MOCK_PROVIDERS, MockScraper
 from gizbar.scrapers.node_scraper import NodeScraper
 from gizbar.sinks.sqlite_sink import SQLiteSink
 
 
 class _StaticCreds:
     def configured_providers(self) -> list[Provider]:
-        return list(Provider)
+        return list(MOCK_PROVIDERS)
 
     def get(self, provider: Provider) -> dict[str, str]:  # noqa: ARG002
         return {"userCode": "u", "password": "p"}
@@ -97,6 +97,19 @@ def test_env_credential_provider_reads_docker_secret_files(tmp_path: Path, monke
     provider = EnvCredentialProvider()
     assert Provider.MAX in provider.configured_providers()
     assert provider.get(Provider.MAX) == {"username": "alice", "password": "s3cr3t"}
+
+
+def test_provider_parse_and_optional_credentials(monkeypatch) -> None:
+    assert Provider.parse("visacal") is Provider.VISA_CAL
+    assert Provider.parse("visa_cal") is Provider.VISA_CAL
+    assert Provider.parse("otsarHahayal") is Provider.OTSAR_HAHAYAL
+    assert Provider.parse("one_zero") is Provider.ONE_ZERO
+
+    monkeypatch.setenv("GIZBAR_ONE_ZERO_EMAIL", "user@example.com")
+    monkeypatch.setenv("GIZBAR_ONE_ZERO_PASSWORD", "pw")
+    monkeypatch.setenv("GIZBAR_ONE_ZERO_OTP_LONG_TERM_TOKEN", "tok-123")
+    creds = EnvCredentialProvider().get(Provider.ONE_ZERO)
+    assert creds == {"email": "user@example.com", "password": "pw", "otpLongTermToken": "tok-123"}
 
 
 def test_pipeline_applies_provider_cooldown_and_additional_info_timeout(tmp_path: Path) -> None:
