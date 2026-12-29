@@ -209,11 +209,64 @@ def test_categorizer_ignores_hebrew_punctuation_and_maps_mccs() -> None:
     )
     out = [cat.categorize(t) for t in txns]
     assert [(t.category, t.memo) for t in out] == [
-        ("Groceries", "Alpha"),
-        ("Food", "Bakery"),
-        ("Groceries", "Market"),
+        ("Groceries", ""),
+        ("Food", ""),
+        ("Groceries", ""),
         ("Groceries", ""),
         ("General", ""),
+    ]
+
+
+def test_categorizer_never_copies_old_memo_and_handles_standing_orders_and_bills() -> None:
+    cat = SmartCategorizer(
+        history=[
+            ("HOTEL ON BOOKING.COM", "Travel", "Trip 2024", 10),
+            ("הוראת-קבע", "Education", "לטובת: גן אלפא", 6),
+            ("הוראת-קבע", "Utilities", "לטובת: ועד בית", 3),
+        ]
+    )
+    txns = parse_raw_transactions(
+        Provider.HAPOALIM,
+        "12-345-67890",
+        [
+            {"date": "2026-12-25", "chargedAmount": -850.0, "description": "HOTEL ON BOOKING COM"},
+            {
+                "date": "2026-12-01",
+                "chargedAmount": -3500.0,
+                "description": "הוראת-קבע",
+                "memo": "לטובת: גן אלפא",
+            },
+            {
+                "date": "2026-12-01",
+                "chargedAmount": -400.0,
+                "description": "הוראת-קבע",
+                "memo": "לטובת: ועד בית",
+            },
+            {
+                "date": "2026-12-01",
+                "chargedAmount": -200.0,
+                "description": "הוראת-קבע",
+                "memo": "לטובת: ספק לא מוכר",
+            },
+            {"date": "2026-12-01", "chargedAmount": -6400.0, "description": "פועלים-משכנתא"},
+            {"date": "2026-12-25", "chargedAmount": -120.0, "description": 'סלקום ישראל בע"מ'},
+            {
+                "date": "2026-12-15",
+                "chargedAmount": -980.0,
+                "description": "ט.ק. צהרונים וקייטנות",
+                "category": "עיריות",
+            },
+        ],
+    )
+    out = [cat.categorize(t) for t in txns]
+    assert [(t.category, t.memo) for t in out] == [
+        ("Travel", ""),  # Inherits Travel, never copies "Trip 2024" memo
+        ("Education", "לטובת: גן אלפא"),
+        ("Utilities", "לטובת: ועד בית"),
+        ("General", "לטובת: ספק לא מוכר"),
+        ("Mortgage", ""),
+        ("Utilities", ""),
+        ("Education", ""),
     ]
 
 
