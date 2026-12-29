@@ -8,6 +8,7 @@ services:
     security_opt: ["no-new-privileges:true"]
     environment:
       ALLOWLIST_PATH: /etc/egress-proxy/allowlist.txt
+      PYTHONUNBUFFERED: "1"
     volumes:
       - ./proxy/proxy.py:/opt/proxy/proxy.py:ro
       - ./proxy/allowlist.txt:/etc/egress-proxy/allowlist.txt:ro
@@ -36,6 +37,7 @@ services:
       # SQLite DB & browser cookies live on the host, NEVER inside the image.
       - ./data:/data
       - ./browser-profile:/browser-profile
+      - ./secrets:/run/secrets:ro
     networks:
       # Internal-only network: zero direct internet access.
       - scraper_internal

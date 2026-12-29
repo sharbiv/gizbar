@@ -63,7 +63,7 @@ class GoogleSheetsSink:
             )
 
         if ws.row_values(1) != SHEET_HEADERS:
-            ws.update("A1", [SHEET_HEADERS])
+            ws.update(values=[SHEET_HEADERS], range_name="A1")
 
         self._worksheet = ws
         return ws
@@ -100,5 +100,15 @@ class GoogleSheetsSink:
                 existing_fps.add(t.fingerprint)
 
         if rows_to_append:
-            ws.append_rows(rows_to_append, value_input_option="USER_ENTERED")
+            # RAW prevents "1/3" installments turning into dates and blocks '=' formula injection.
+            ws.append_rows(rows_to_append, value_input_option="RAW")
         return len(rows_to_append)
+
+    def replace_all(self, rows: list[list[Any]]) -> int:
+        """Atomically overwrite the worksheet from SQLite (single source of truth)."""
+        ws = self._get_worksheet()
+        payload = [SHEET_HEADERS, *rows]
+        ws.clear()
+        ws.resize(rows=max(len(payload) + 100, 1000), cols=len(SHEET_HEADERS))
+        ws.update(values=payload, range_name="A1", value_input_option="RAW")
+        return len(rows)

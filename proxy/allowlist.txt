@@ -15,3 +15,7 @@
 # Optional: Google Sheets mirror (comment out if using SQLite only)
 oauth2.googleapis.com
 sheets.googleapis.com
+www.googleapis.com
+
+# Optional: ntfy.sh push alerts for unattended OTP prompts
+ntfy.sh

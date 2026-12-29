@@ -6,10 +6,12 @@ import logging
 import sys
 from pathlib import Path
 
+from gizbar.categorizer import SmartCategorizer
 from gizbar.config import EnvCredentialProvider, Settings
 from gizbar.domain import Provider
+from gizbar.otp import GoogleSheetsOtpProvider, TerminalOtpProvider, send_push_notification
 from gizbar.pipeline import SyncPipeline
-from gizbar.ports import CredentialProvider, Scraper, TransactionSink
+from gizbar.ports import CredentialProvider, OtpProvider, Scraper, TransactionSink
 from gizbar.scrapers import MockScraper, NodeScraper
 from gizbar.sinks import GoogleSheetsSink, SQLiteSink
 
@@ -32,10 +34,30 @@ def _build_parser() -> argparse.ArgumentParser:
         help="Comma-separated subset: hapoalim,max,isracard,amex",
     )
     sync_cmd.add_argument("--days", type=int, help="Override lookback window in days")
+    sync_cmd.add_argument(
+        "--additional-info",
+        action="store_true",
+        help="Fetch extra per-transaction metadata (e.g. categories on Isracard/Amex; slower)",
+    )
+    sync_cmd.add_argument(
+        "--interactive-otp",
+        action="store_true",
+        help="Prompt in terminal if an SMS OTP is requested (use for initial device trust)",
+    )
+    sync_cmd.add_argument(
+        "--verbose",
+        action="store_true",
+        help="Enable scraper diagnostic logs on stderr (never prints credentials)",
+    )
     sync_cmd.add_argument("--mock", action="store_true", help="Use local fixture data (no network)")
 
     query_cmd = sub.add_parser("query", help="Run a read-only SQL query against the local DB")
     query_cmd.add_argument("sql", help="SELECT query to execute")
+
+    sub.add_parser(
+        "sync-sheets",
+        help="Rebuild the Google Sheets Transactions tab cleanly from SQLite",
+    )
 
     backup_cmd = sub.add_parser("backup", help="Create an online SQLite backup snapshot")
     backup_cmd.add_argument("dest", type=Path, help="Destination .db file path")
@@ -43,10 +65,32 @@ def _build_parser() -> argparse.ArgumentParser:
     return parser
 
 
+def _resolve_otp_provider(args: argparse.Namespace, settings: Settings) -> OtpProvider | None:
+    if args.interactive_otp:
+        return TerminalOtpProvider()
+    if settings.sheet_id and settings.google_credentials_path:
+        notifier = (
+            (lambda title, body: send_push_notification(settings.notify_url, title, body))  # type: ignore[arg-type]
+            if settings.notify_url
+            else None
+        )
+        return GoogleSheetsOtpProvider(
+            settings.sheet_id,
+            settings.google_credentials_path,
+            notifier=notifier,
+            timeout_seconds=settings.otp_timeout_seconds,
+        )
+    return None
+
+
 def _cmd_sync(args: argparse.Namespace, settings: Settings) -> int:
-    sinks: list[TransactionSink] = [SQLiteSink(settings.db_path)]
+    sqlite_sink = SQLiteSink(settings.db_path)
+    sinks: list[TransactionSink] = [sqlite_sink]
     if settings.sheet_id and settings.google_credentials_path:
         sinks.append(GoogleSheetsSink(settings.sheet_id, settings.google_credentials_path))
+
+    categorizer = SmartCategorizer(sqlite_sink.merchant_category_history())
+    additional_info = args.additional_info or settings.additional_info
 
     scraper: Scraper
     creds: CredentialProvider
@@ -57,8 +101,12 @@ def _cmd_sync(args: argparse.Namespace, settings: Settings) -> int:
         scraper = NodeScraper(
             settings.scraper_script,
             combine_installments=settings.combine_installments,
+            additional_info=additional_info,
+            request_delay_ms=settings.request_delay_ms,
+            verbose=args.verbose,
             show_browser=settings.show_browser,
             browser_profile_dir=settings.browser_profile_dir,
+            otp_provider=_resolve_otp_provider(args, settings),
         )
         creds = EnvCredentialProvider()
 
@@ -68,7 +116,16 @@ def _cmd_sync(args: argparse.Namespace, settings: Settings) -> int:
         else None
     )
 
-    pipeline = SyncPipeline(scraper, sinks, creds, lookback_days=settings.lookback_days)
+    delay = 0.0 if args.mock else settings.provider_delay_seconds
+    pipeline = SyncPipeline(
+        scraper,
+        sinks,
+        creds,
+        categorizer=categorizer,
+        min_date_cutoffs=sqlite_sink.imported_cutoffs(),
+        lookback_days=settings.lookback_days,
+        provider_delay_seconds=delay,
+    )
     summaries = pipeline.run(providers=providers, lookback_days=args.days)
 
     if not summaries:
@@ -88,6 +145,50 @@ def _cmd_sync(args: argparse.Namespace, settings: Settings) -> int:
     return 1 if had_error else 0
 
 
+def _cmd_sync_sheets(settings: Settings) -> int:
+    if not settings.sheet_id or not settings.google_credentials_path:
+        print(
+            "Google Sheets is not configured. Set GIZBAR_SHEET_ID and "
+            "GIZBAR_GOOGLE_CREDENTIALS_PATH.",
+            file=sys.stderr,
+        )
+        return 1
+
+    db_rows = SQLiteSink(settings.db_path).query(
+        """
+        SELECT fingerprint, date, processed_date, provider, account_number,
+               charged_amount, original_amount, original_currency,
+               description, category, memo, installment_number, installment_total
+        FROM transactions
+        WHERE status = 'completed'
+        ORDER BY date ASC, provider ASC, fingerprint ASC
+        """
+    )
+    sheet_rows = [
+        [
+            r["fingerprint"],
+            r["date"],
+            r["processed_date"],
+            r["provider"],
+            r["account_number"],
+            r["charged_amount"],
+            r["original_amount"],
+            r["original_currency"],
+            r["description"],
+            r["category"],
+            r["memo"],
+            f"{r['installment_number']}/{r['installment_total']}"
+            if r["installment_number"] and r["installment_total"]
+            else "",
+        ]
+        for r in db_rows
+    ]
+    sink = GoogleSheetsSink(settings.sheet_id, settings.google_credentials_path)
+    written = sink.replace_all(sheet_rows)
+    print(f"[SYNC-SHEETS] Replaced 'Transactions' with {written} completed rows from SQLite")
+    return 0
+
+
 def main(argv: list[str] | None = None) -> int:
     logging.basicConfig(level=logging.INFO, format="%(levelname)s %(message)s")
     args = _build_parser().parse_args(argv)
@@ -95,6 +196,8 @@ def main(argv: list[str] | None = None) -> int:
 
     if args.command == "sync":
         return _cmd_sync(args, settings)
+    if args.command == "sync-sheets":
+        return _cmd_sync_sheets(settings)
     if args.command == "query":
         rows = SQLiteSink(settings.db_path).query(args.sql)
         print(json.dumps(rows, ensure_ascii=False, indent=2))
