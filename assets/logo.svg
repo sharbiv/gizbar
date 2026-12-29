@@ -16,6 +16,11 @@
         transform-origin: 50% 50%;
         animation: floatCoin 3.2s ease-in-out infinite;
       }
+      .pen-hand {
+        transform-box: fill-box;
+        transform-origin: 15% 75%;
+        animation: writePen 2.4s ease-in-out infinite;
+      }
       .sparkle-a {
         transform-box: fill-box;
         transform-origin: 50% 50%;
@@ -37,6 +42,11 @@
       @keyframes floatCoin {
         0%, 100% { transform: translateY(0px) rotate(-4deg); }
         50% { transform: translateY(-10px) rotate(5deg); }
+      }
+      @keyframes writePen {
+        0%, 100% { transform: translate(0px, 0px) rotate(0deg); }
+        30% { transform: translate(-3px, -2px) rotate(-3deg); }
+        60% { transform: translate(2px, 1px) rotate(2deg); }
       }
       @keyframes twinkle {
         0%, 100% { opacity: 0.25; transform: scale(0.8); }
@@ -103,8 +113,6 @@
       <!-- Gold tie -->
       <polygon points="236,360 256,360 252,380 240,380" fill="url(#gold)"/>
       <polygon points="240,380 252,380 260,446 246,464 232,446" fill="url(#gold)"/>
-      <!-- Gold pocket square -->
-      <polygon points="300,424 334,424 328,410 310,414" fill="url(#gold)" opacity="0.88"/>
       <!-- Neck -->
       <rect x="222" y="314" width="48" height="46" rx="20" fill="#E6BC94"/>
       <path d="M 222 332 Q 246 346 270 332 L 270 322 L 222 322 Z" fill="#D4A378" opacity="0.45"/>
@@ -155,13 +163,53 @@
 
       <!-- Iconic Green Banker's Visor -->
       <g>
-        <!-- Visor headband strap -->
         <path d="M 156 178 C 168 156 324 156 336 178 L 334 192 C 320 172 172 172 158 192 Z" fill="url(#gold)"/>
-        <!-- Translucent emerald sunshade brim -->
         <path d="M 146 184 C 174 158 318 158 346 184 C 334 212 158 212 146 184 Z" fill="url(#visor)" opacity="0.93" stroke="#7AE0B8" stroke-opacity="0.45" stroke-width="2.5"/>
-        <!-- Glossy highlight on visor -->
         <path d="M 186 178 C 218 168 272 168 302 177" fill="none" stroke="#B7F4DC" stroke-opacity="0.50" stroke-width="4" stroke-linecap="round"/>
       </g>
+    </g>
+
+    <!-- Ledger Notebook held in left hand -->
+    <g>
+      <g transform="rotate(-7 172 426)">
+        <!-- Emerald leather cover with gold trim -->
+        <rect x="114" y="368" width="118" height="118" rx="12" fill="#17523E" stroke="url(#gold)" stroke-width="3.5"/>
+        <!-- Cream ledger page -->
+        <rect x="124" y="376" width="100" height="102" rx="6" fill="#F6F1E5"/>
+        <!-- Spine binding rings -->
+        <g fill="#233E54" stroke="#E1BD63" stroke-width="1.5">
+          <rect x="110" y="388" width="18" height="7" rx="3.5"/>
+          <rect x="110" y="408" width="18" height="7" rx="3.5"/>
+          <rect x="110" y="428" width="18" height="7" rx="3.5"/>
+          <rect x="110" y="448" width="18" height="7" rx="3.5"/>
+        </g>
+        <!-- Minimal ledger rows -->
+        <line x1="140" y1="396" x2="210" y2="396" stroke="#C39638" stroke-width="4" stroke-linecap="round"/>
+        <line x1="140" y1="414" x2="206" y2="414" stroke="#9AAAB8" stroke-width="3.5" stroke-linecap="round"/>
+        <line x1="140" y1="432" x2="196" y2="432" stroke="#9AAAB8" stroke-width="3.5" stroke-linecap="round"/>
+        <line x1="140" y1="450" x2="184" y2="450" stroke="#9AAAB8" stroke-width="3.5" stroke-linecap="round"/>
+      </g>
+      <!-- Left hand gripping notebook -->
+      <ellipse cx="114" cy="436" rx="20" ry="16" fill="#F4CEAA" stroke="#D9AE84" stroke-width="2"/>
+    </g>
+
+    <!-- Animated Pen & Right Hand writing in notebook -->
+    <g class="pen-hand">
+      <g transform="translate(274, 396) rotate(-38)">
+        <!-- Gold nib -->
+        <polygon points="-50,-6 -70,0 -50,6" fill="url(#gold)"/>
+        <polygon points="-63,-2 -70,0 -63,2" fill="#0D1B28"/>
+        <!-- Pen body -->
+        <rect x="-50" y="-7.5" width="90" height="15" rx="5" fill="#1C394E" stroke="#E1BD63" stroke-width="2"/>
+        <!-- Gold trim ring & clip -->
+        <rect x="-12" y="-7.5" width="7" height="15" fill="url(#gold)"/>
+        <rect x="6" y="-11" width="26" height="4" rx="2" fill="url(#gold)"/>
+        <!-- Gold finial -->
+        <rect x="34" y="-7.5" width="8" height="15" rx="4" fill="url(#gold)"/>
+      </g>
+      <!-- Right hand holding pen -->
+      <circle cx="280" cy="410" r="20" fill="#F4CEAA" stroke="#D9AE84" stroke-width="2"/>
+      <ellipse cx="268" cy="402" rx="9" ry="7" fill="#F4CEAA" stroke="#D9AE84" stroke-width="1.5"/>
     </g>
 
     <!-- Floating Animated Shekel Coin -->
